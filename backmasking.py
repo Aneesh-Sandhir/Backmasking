@@ -16,21 +16,29 @@ from torch.nn import CTCLoss
 import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
-from IPython.display import Audio, display, HTML
 from PIL import Image
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from tqdm import trange
 
 class Backmasking:
-    def __init__(self, audio_path = 'inputs/sample.ogg', 
-                 outputs_dir = 'animations', binary_search_steps = 5, 
+    def __init__(self, audio_path = 'inputs/sample.ogg', outputs_dir = 'animations',
+                 model_dir = 'models/wav2vec2-base-960h', binary_search_steps = 5, 
                  initial_constant = .001, lr = 0.01, max_iterations = 500):
         
         # load model and its utilities
         self.device = 'cuda' if torch.cuda.is_available() else 'cpu' 
-        self.processor = Wav2Vec2Processor.from_pretrained("facebook/wav2vec2-base-960h")
-        self.model = Wav2Vec2ForCTC.from_pretrained("facebook/wav2vec2-base-960h").to(self.device)
+        try:
+            self.processor = Wav2Vec2Processor.from_pretrained(model_dir)
+            self.model = Wav2Vec2ForCTC.from_pretrained(model_dir).to(self.device)
+        except Exception as local_model_exception:
+            try:    
+                self.processor = Wav2Vec2Processor.from_pretrained('facebook/wav2vec2-base-960h')
+                self.model = Wav2Vec2ForCTC.from_pretrained('facebook/wav2vec2-base-960h').to(self.device)
+            except Exception as remote_model_exception:
+                raise RuntimeError(
+                    "Failed to load model locally or from Hugging Face."
+                    ) from remote_model_exception
         self.required_sampling_rate = self.processor.feature_extractor.sampling_rate
         self.ctc_loss_fn = CTCLoss(blank=self.processor.tokenizer.pad_token_id, zero_infinity=True)
         self.spectrogram_transform = torchaudio.transforms.Spectrogram(
@@ -204,7 +212,7 @@ class Backmasking:
     
     def select_target(self):
         """
-        Randomly selects a quote from inputs/targets.txt to serve as the 
+        Randomly selects a quote from transcriptions/targets.txt to serve as the 
         target transcription for the upcomming Carlini-Wagner attack
 
         Returns
@@ -213,7 +221,7 @@ class Backmasking:
             randomly selected quote.
 
         """
-        with open('inputs/targets.txt', mode='r', encoding='utf-8') as file:
+        with open('transcriptions/targets.txt', mode='r', encoding='utf-8') as file:
             targets = file.read()
             
         targets = targets.split('\n')

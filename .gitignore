@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+.ipynb_checkpoints/
+
+# Model Files
+models/
+
+# Generated outputs & media
+animations/
+*.gif
+
+# OS & editor files
+.DS_Store
